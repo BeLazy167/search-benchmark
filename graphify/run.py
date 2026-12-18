@@ -24,7 +24,7 @@ def main():
     p.add_argument("--queries", type=Path)
     p.add_argument("--skip-index", action="store_true")
     p.add_argument("--repeats", type=int, default=5)
-    p.add_argument("--max-workers", default="4", help="October used 4; pass 1 or another count to compare")
+    p.add_argument("--max-workers", default="4", help="October used 4; auto omits the flag so Graphify picks the count")
     a = p.parse_args()
     out = a.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -111,9 +111,7 @@ def main():
             "--timing",
             "--out",
             str(graph_dir),
-            "--max-workers",
-            a.max_workers,
-        ]
+        ] + ([] if a.max_workers == "auto" else ["--max-workers", a.max_workers])
         run("initial-index", args)
         raw = json.loads(graph.read_text())
         nodes = raw.get("nodes", [])
