@@ -1,0 +1,111 @@
+{
+  "checked_at_utc": "2026-12-17",
+  "platform": {
+    "system": "Darwin",
+    "release": "27.2.0",
+    "architecture": "arm64",
+    "macos_version": "27.2",
+    "macos_build": "26B118",
+    "cpu": "Apple M3 Pro",
+    "logical_cpus": 12,
+    "memory_bytes": 19327352832
+  },
+  "binaries": {
+    "ripgrep": {
+      "release": "16.0.0",
+      "sha256": "de3a7aa933fb5f2ddfcbf6043b4276fe59d0df08bc91d9003e64050e834e4b24",
+      "version_output": "ripgrep 16.0.0 (rev 669cb4c755)"
+    },
+    "bsd-grep": {
+      "release": "OS-supplied",
+      "sha256": "7077d92f9203ad16ec6644aaf4980057f54c7277256516e00ac5caa255b5910d",
+      "version_output": "grep (BSD grep, GNU compatible) 2.6.0-FreeBSD"
+    },
+    "gnu-grep": {
+      "release": "3.12",
+      "sha256": "3c6525220ee8befbe96b0ff2805bd6761d83d2832b94bed14b8baf2e9d153216",
+      "version_output": "grep (GNU grep) 3.12"
+    },
+    "ugrep": {
+      "release": "7.8.5",
+      "sha256": "1677c3ad268affb50323360aa1e0200e03599d91e01a387ff993eba95d2aac25",
+      "version_output": "ugrep 7.8.5 aarch64-apple-darwin27.2.0 +neon/AArch64; -P:pcre2jit; -z:zlib,bzip2,lzma,lz4,zstd,brotli,7z,tar/pax/cpio/zip"
+    },
+    "fff-mcp": {
+      "release": "v0.12.1",
+      "sha256": "a4516eed7c82bcfef6e72b59f63d67d09e2c8e07d010d06897962a709b76ed7a",
+      "version_output": "fff-mcp 0.12.1 (a0ad633f6a2657752dab89b4819249a3115faaf6)"
+    },
+    "codebase-memory-mcp": {
+      "release": "v0.13.0",
+      "sha256": "df8711411e27b5b5c9898f7a4a24e44327e082f333152e6fddb0c6de8265e9a3",
+      "version_output": "codebase-memory-mcp 0.13.0"
+    },
+    "ast-grep": {
+      "release": "0.51.4",
+      "sha256": "273448fb8a2e3d1df8c41e91be5906ae3613b57fb4eaf010cd387c2c7935cf56",
+      "version_output": "ast-grep 0.51.4"
+    },
+    "qgrep": {
+      "release": "v1.5",
+      "sha256": "1ba82dfa0061930b04f35707940ea93346534cefe5af8cf53e107faceafc6181",
+      "version_output": "qgrep 1.3 (http://github.com/zeux/qgrep)"
+    },
+    "tree-sitter": {
+      "release": "v0.27.3",
+      "sha256": "1f947694f372e78e41b13ee318903446bf83923455c13145dbf619d853627bd3",
+      "version_output": "tree-sitter 0.27.3 (a1e07467b9bcfffe154936c496450ef0f7c0e80a)"
+    },
+    "universal-ctags": {
+      "release": "v6.2.1",
+      "sha256": "7cc2164debe210db4e9c4035261619f30ce780993567012d9dca484e669b1d7d",
+      "version_output": "Universal Ctags 6.2.1, Copyright (C) 2015-2025 Universal Ctags Team"
+    },
+    "fast_code_search": {
+      "release": "v0.26.1",
+      "sha256": "0149d1cbaa8e06e45aa99a884a9eae5894e310b7fc89064089a2504b2d9921d3",
+      "version_output": "fcs 0.26.1"
+    },
+    "probe": {
+      "release": "v0.5.0",
+      "sha256": "1d0e26687da69ab1a192de8a118f3b5f14f8960285ea3270676d60706a36329b",
+      "version_output": "probe 0.3.0"
+    },
+    "codesearch": {
+      "release": "v1.2.0",
+      "sha256": "7dc4d7319b4a556fc3049e5c27b1f4bd97c6cb236dd5f1b8c53ad59a9dda1d1d"
+    },
+    "zoekt": {
+      "release": "commit 273b279f1963225e474de2225f1867f2d3d45393",
+      "sha256": "4e83be736c02d98563217e5d5caa8c888392197382c97b6ae07c5e18978968e2"
+    },
+    "hypergrep": {
+      "release": "v0.1.1",
+      "status": "build failed; no binary"
+    }
+  },
+  "graphify": {
+    "version": "0.9.130",
+    "commit": "8eb5e25e13da200fd8bef51aa07a45626f690acc",
+    "mode": "AST only, no clustering; 4 workers for the main run, automatic and 1 worker as variants"
+  },
+  "fff-sdk": {
+    "version": "0.12.1",
+    "wheel_sha256": "cfa445572a74ee7c07ce31e3f4bdf3899a1d792679fc6f2992365ad5e3c8e145"
+  },
+  "tree-sitter-python-grammar": {
+    "release": "v0.25.0",
+    "source_sha256": "7bce887eb2f33e94bf74a69645cf5138d4096720e54fd3269a6124c06b93c584"
+  },
+  "python": "Python 3.13.1",
+  "go": "go version go1.27.1 darwin/arm64",
+  "security": {
+    "downloads_verified": true,
+    "corpus_secret_scan_findings": 0,
+    "network_policy": "networking denied; Unix IPC only for codebase-memory; TCP on localhost only for the fast_code_search index build",
+    "credentials_inherited": false,
+    "home_directory_access": "denied by offline.py",
+    "model_provider_calls": 0,
+    "published_data": "numeric aggregates and public tool provenance only"
+  }
+}

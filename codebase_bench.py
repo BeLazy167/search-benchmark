@@ -38,11 +38,12 @@ def main():
         raise SystemExit("codebase-memory-mcp is required on PATH")
     parser = argparse.ArgumentParser()
     parser.add_argument("--repeats", type=int, default=7)
-    parser.add_argument("--mode", choices=["full", "fast"], default="full")
+    parser.add_argument("--mode", choices=["full", "moderate", "fast"], default="full")
+    parser.add_argument("--workers", default="4", help="CBM_WORKERS; October used 4; auto leaves it unset")
     a = parser.parse_args()
     if a.repeats < 1:
         parser.error("--repeats must be positive")
-    out = BASE / "codebase" / a.mode
+    out = BASE / "codebase" / (a.mode if a.workers == "4" else f"{a.mode}-workers-{a.workers}")
     out.mkdir(parents=True, exist_ok=True)
     cache = out / "cache"
     cache.mkdir(exist_ok=True)
@@ -55,8 +56,9 @@ def main():
         "CBM_CACHE_DIR": str(cache),
         "XDG_CONFIG_HOME": str(out / "config"),
         "CBM_LSP_DISABLED": "1",
-        "CBM_WORKERS": "4",
     }
+    if a.workers != "auto":
+        env["CBM_WORKERS"] = a.workers
     prefix = [BINARY] if os.environ.get("SEARCH_BENCHMARK_OFFLINE") == "1" else [
         "/usr/bin/sandbox-exec",
         "-p",
@@ -96,6 +98,7 @@ def main():
             "tool": "codebase-memory-mcp",
             "version": subprocess.check_output([BINARY, "--version"], text=True, env=env).strip(),
             "mode": a.mode,
+            "workers": a.workers,
             "lsp": "disabled for offline AST comparison",
             "mcp_initialize_seconds": time.perf_counter() - start,
             "index": json.loads(index_result.read_text()),
@@ -153,8 +156,14 @@ def main():
                         )
                     if "trace_path" in raw:
                         trace = raw["trace_path"]
-                        if trace.get("callers_total_relation") not in (None, "eq"):
-                            raise RuntimeError("Caller results are incomplete")
+                        # 0.13 adds "unknown": unresolved calls might also target this
+                        # function. Only "gte" means the returned list was truncated.
+                        if trace.get("callers_total_relation") not in (None, "eq", "unknown"):
+                            (evidence / (task["id"] + ".incomplete.json")).write_text(json.dumps(raw, indent=2))
+                            raise RuntimeError(
+                                "Caller results are incomplete: callers_total_relation="
+                                + repr(trace.get("callers_total_relation"))
+                            )
                         if isinstance(trace.get("callers"), dict):
                             trace["callers"] = expand_groups(trace["callers"])
                     ms = (time.perf_counter_ns() - start) / 1e6
@@ -168,6 +177,7 @@ def main():
                             "trial": trial,
                             "milliseconds": ms,
                             "expected_file_found": bool(matches),
+                            "callers_total_relation": raw.get("trace_path", {}).get("callers_total_relation"),
                             "output_bytes": len(json.dumps(raw).encode()),
                         }
                     )

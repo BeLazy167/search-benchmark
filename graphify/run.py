@@ -13,7 +13,7 @@ import subprocess
 import time
 
 HERE = Path(__file__).resolve().parent
-COMMIT = "10130e79ed9caf8f60d998073e097531eaa1a395"
+COMMIT = "8eb5e25e13da200fd8bef51aa07a45626f690acc"
 
 
 def main():
@@ -24,6 +24,7 @@ def main():
     p.add_argument("--queries", type=Path)
     p.add_argument("--skip-index", action="store_true")
     p.add_argument("--repeats", type=int, default=5)
+    p.add_argument("--max-workers", default="4", help="October used 4; auto omits the flag so Graphify picks the count")
     a = p.parse_args()
     out = a.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -58,13 +59,14 @@ def main():
         if a.skip_index and result_file.exists()
         else {
             "tool": "graphify",
-            "version": "0.9.91",
+            "version": "0.9.130",
             "commit": COMMIT,
             "platform": platform.platform(),
             "python": platform.python_version(),
             "corpus": str(a.corpus.resolve()),
             "network_denied": True,
             "mode": "local AST only; no clustering, no semantic LLM pass",
+            "max_workers": a.max_workers,
             "runs": [],
         }
     )
@@ -109,9 +111,7 @@ def main():
             "--timing",
             "--out",
             str(graph_dir),
-            "--max-workers",
-            "4",
-        ]
+        ] + ([] if a.max_workers == "auto" else ["--max-workers", a.max_workers])
         run("initial-index", args)
         raw = json.loads(graph.read_text())
         nodes = raw.get("nodes", [])

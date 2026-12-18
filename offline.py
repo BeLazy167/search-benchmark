@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run a benchmark without network, home-directory access, or inherited credentials."""
 
+import json
 import os
 from pathlib import Path
 import shutil
@@ -15,9 +16,16 @@ def main():
     if not sandbox:
         raise SystemExit("This runner requires macOS sandbox-exec")
     command = sys.argv[1:]
-    local_ipc = command[0] == "--local-ipc"
-    if local_ipc:
-        command = command[1:]
+    # --local-ipc: Unix sockets only (codebase-memory). --loopback: also TCP on
+    # localhost, for a server that will not build its index without a listening port.
+    networks = {
+        "--local-ipc": '(deny network* (local ip "*:*") (remote ip "*:*"))',
+        "--loopback": '(deny network*)(allow network-bind (local ip "localhost:*"))'
+        '(allow network-inbound (local ip "localhost:*"))(allow network-outbound (remote ip "localhost:*"))',
+    }
+    network = '(deny network*)'
+    if command[0] in networks:
+        network = networks[command.pop(0)]
     if not command:
         raise SystemExit("A command is required")
     root = Path(__file__).resolve().parent
@@ -25,14 +33,15 @@ def main():
     home_path = str(Path.home()).replace("\\", "\\\\").replace('"', '\\"')
     profile = (
         '(version 1)(allow default)'
-        + ('(deny network* (local ip "*:*") (remote ip "*:*"))' if local_ipc else '(deny network*)')
-        +
-        f'(deny file-read* file-write* (subpath "{home_path}"))'
+        + network
+        + f'(deny file-read* file-write* (subpath "{home_path}"))'
     )
     isolated = root / "offline-state"
     isolated.mkdir(exist_ok=True, mode=0o700)
+    lock = json.loads((root / "tool-lock.json").read_text())["assets"]
+    rg_dir = (root / next(a["binary"] for a in lock if a.get("tool") == "ripgrep")).parent
     env = {
-        "PATH": os.pathsep.join([str(root / "tools/ripgrep-15.2.0-aarch64-apple-darwin"), str(root / "tools"), "/usr/bin", "/bin"]),
+        "PATH": os.pathsep.join([str(rg_dir), str(root / "tools"), "/usr/bin", "/bin"]),
         "LC_ALL": "C",
         "XDG_CONFIG_HOME": str(isolated / "config"),
         "XDG_CACHE_HOME": str(isolated / "cache"),

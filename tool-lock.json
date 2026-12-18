@@ -1,40 +1,148 @@
 {
-  "checked_at_utc": "2026-10-15",
+  "checked_at_utc": "2026-12-17",
   "assets": [
     {
-      "name": "ripgrep-15.2.0-aarch64-apple-darwin.tar.gz",
-      "url": "https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-aarch64-apple-darwin.tar.gz",
-      "sha256": "3750b2e93f37e0c692657da574d7019a101c0084da05a790c83fd335bad973e4",
-      "release": "15.2.0",
-      "release_url": "https://github.com/BurntSushi/ripgrep/releases/tag/15.2.0"
+      "name": "ripgrep-16.0.0-aarch64-apple-darwin.tar.gz",
+      "url": "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-aarch64-apple-darwin.tar.gz",
+      "sha256": "5a145656d5067144001bfce6648767fd3254599aa736f1ffdb7fb907760b8ca1",
+      "release": "16.0.0",
+      "release_url": "https://github.com/BurntSushi/ripgrep/releases/tag/16.0.0",
+      "install": "tar",
+      "dest": "tools",
+      "binary": "tools/ripgrep-16.0.0-aarch64-apple-darwin/rg",
+      "tool": "ripgrep"
     },
     {
       "name": "fff-mcp-aarch64-apple-darwin",
-      "url": "https://github.com/dmtrKovalenko/fff/releases/download/v0.11.0/fff-mcp-aarch64-apple-darwin",
-      "sha256": "cc606d9418cfa7764376dcd7b32a33e6459a6cb9a4718be366b024dca6e9fead",
-      "release": "v0.11.0",
-      "release_url": "https://github.com/dmtrKovalenko/fff/releases/tag/v0.11.0"
+      "url": "https://github.com/dmtrKovalenko/fff/releases/download/v0.12.1/fff-mcp-aarch64-apple-darwin",
+      "sha256": "a4516eed7c82bcfef6e72b59f63d67d09e2c8e07d010d06897962a709b76ed7a",
+      "release": "v0.12.1",
+      "release_url": "https://github.com/dmtrKovalenko/fff/releases/tag/v0.12.1",
+      "install": "bin",
+      "dest": "fff/fff-mcp",
+      "binary": "fff/fff-mcp",
+      "tool": "fff-mcp",
+      "sidecar_sha256": true
     },
     {
-      "name": "fff_search-0.11.0-cp310-abi3-macosx_11_0_arm64.whl",
-      "url": "https://github.com/dmtrKovalenko/fff/releases/download/v0.11.0/fff_search-0.11.0-cp310-abi3-macosx_11_0_arm64.whl",
-      "sha256": "4d2296bfe8a60141772fa825003c22856f7b136661f684b8b4d7d9477a4050f5",
-      "release": "v0.11.0",
-      "release_url": "https://github.com/dmtrKovalenko/fff/releases/tag/v0.11.0"
+      "name": "fff_search-0.12.1-cp310-abi3-macosx_11_0_arm64.whl",
+      "url": "https://github.com/dmtrKovalenko/fff/releases/download/v0.12.1/fff_search-0.12.1-cp310-abi3-macosx_11_0_arm64.whl",
+      "sha256": "cfa445572a74ee7c07ce31e3f4bdf3899a1d792679fc6f2992365ad5e3c8e145",
+      "release": "v0.12.1",
+      "release_url": "https://github.com/dmtrKovalenko/fff/releases/tag/v0.12.1",
+      "install": "wheel",
+      "dest": "fff/sdk",
+      "tool": "fff-sdk",
+      "sidecar_sha256": true
     },
     {
       "name": "codebase-memory-mcp-darwin-arm64.tar.gz",
-      "url": "https://github.com/DeusData/codebase-memory-mcp/releases/download/v0.12.0/codebase-memory-mcp-darwin-arm64.tar.gz",
-      "sha256": "1be41a9dd6902e3633eb0b280189117dc3db3be623bdd3dd4c6ea74372b5a50b",
-      "release": "v0.12.0",
-      "release_url": "https://github.com/DeusData/codebase-memory-mcp/releases/tag/v0.12.0"
+      "url": "https://github.com/DeusData/codebase-memory-mcp/releases/download/v0.13.0/codebase-memory-mcp-darwin-arm64.tar.gz",
+      "sha256": "c4ec889c02b6d002173090ac12edd4e4070186b09375650bdf42336be63093ba",
+      "release": "v0.13.0",
+      "release_url": "https://github.com/DeusData/codebase-memory-mcp/releases/tag/v0.13.0",
+      "install": "tar",
+      "dest": "tools",
+      "binary": "tools/codebase-memory-mcp",
+      "tool": "codebase-memory-mcp"
     },
     {
       "name": "app-aarch64-apple-darwin.zip",
-      "url": "https://github.com/ast-grep/ast-grep/releases/download/0.51.0/app-aarch64-apple-darwin.zip",
-      "sha256": "e18e13c27ed6c4b3ec4de00745b0755dee9dc26c035e226f4dd5d147dca99cc8",
-      "release": "0.51.0",
-      "release_url": "https://github.com/ast-grep/ast-grep/releases/tag/0.51.0"
+      "url": "https://github.com/ast-grep/ast-grep/releases/download/0.51.4/app-aarch64-apple-darwin.zip",
+      "sha256": "84f40ecf1732d4c3adf62a1a5e4b4d02f825f05cf82acdfcd71a85e7100fea2c",
+      "release": "0.51.4",
+      "release_url": "https://github.com/ast-grep/ast-grep/releases/tag/0.51.4",
+      "install": "zip",
+      "dest": "tools/ast-grep",
+      "binary": "tools/ast-grep/ast-grep",
+      "tool": "ast-grep"
+    },
+    {
+      "name": "qgrep-macos.zip",
+      "url": "https://github.com/zeux/qgrep/releases/download/v1.5/qgrep-macos.zip",
+      "sha256": "29f9ef3eea0988d874bbb9b190946a49301f3695efd0ee39a3d78a8ee54716f5",
+      "release": "v1.5",
+      "release_url": "https://github.com/zeux/qgrep/releases/tag/v1.5",
+      "install": "zip",
+      "dest": "tools/qgrep",
+      "tool": "qgrep"
+    },
+    {
+      "name": "tree-sitter-cli-macos-arm64.zip",
+      "url": "https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.3/tree-sitter-cli-macos-arm64.zip",
+      "sha256": "981eac97d0855bf95dec20bcd454537c015a96399efb057072e49c6e939d2212",
+      "release": "v0.27.3",
+      "release_url": "https://github.com/tree-sitter/tree-sitter/releases/tag/v0.27.3",
+      "install": "zip",
+      "dest": "tools/tree-sitter",
+      "tool": "tree-sitter"
+    },
+    {
+      "name": "tree-sitter-python.tar.gz",
+      "url": "https://github.com/tree-sitter/tree-sitter-python/releases/download/v0.25.0/tree-sitter-python.tar.gz",
+      "sha256": "7bce887eb2f33e94bf74a69645cf5138d4096720e54fd3269a6124c06b93c584",
+      "release": "v0.25.0",
+      "release_url": "https://github.com/tree-sitter/tree-sitter-python/releases/tag/v0.25.0",
+      "install": "tar",
+      "dest": "tools/tree-sitter-python",
+      "tool": "tree-sitter-python grammar"
+    },
+    {
+      "name": "fast_code_search-v0.26.1-aarch64-apple-darwin.tar.gz",
+      "url": "https://github.com/jburrow/fast_code_search/releases/download/v0.26.1/fast_code_search-v0.26.1-aarch64-apple-darwin.tar.gz",
+      "sha256": "b2029c0da80954dbfc03818d45109a3449c1b31642845250d68f18de5a2e9638",
+      "release": "v0.26.1",
+      "release_url": "https://github.com/jburrow/fast_code_search/releases/tag/v0.26.1",
+      "install": "tar",
+      "dest": "tools/fast_code_search",
+      "tool": "fast_code_search",
+      "deferred": true,
+      "sidecar_sha256": true
+    },
+    {
+      "name": "probe-v0.5.0-aarch64-apple-darwin.tar.gz",
+      "url": "https://github.com/probelabs/probe/releases/download/v0.5.0/probe-v0.5.0-aarch64-apple-darwin.tar.gz",
+      "sha256": "f67925fda4911b79c18d940d964a535edab2d1a390ab09a0b7a1ce1d53c707aa",
+      "checksum_source": "upstream .sha256 sidecar; the release has no GitHub asset digest",
+      "release": "v0.5.0",
+      "release_url": "https://github.com/probelabs/probe/releases/tag/v0.5.0",
+      "install": "tar",
+      "dest": "tools/probe",
+      "tool": "probe",
+      "deferred": true,
+      "sidecar_sha256": true
+    }
+  ],
+  "source_checkouts": [
+    {
+      "name": "codesearch",
+      "version": "v1.2.0",
+      "repository": "https://github.com/google/codesearch.git",
+      "commit": "8ba29bd255b740aee4eb4e4ddb5d7ec0b4d9f23e",
+      "build": "go",
+      "packages": ["./cmd/cindex", "./cmd/csearch"]
+    },
+    {
+      "name": "zoekt",
+      "version": "commit 273b279f19 (2026-12-11); upstream publishes no release",
+      "repository": "https://github.com/sourcegraph/zoekt.git",
+      "commit": "273b279f1963225e474de2225f1867f2d3d45393",
+      "build": "go",
+      "packages": ["./cmd/zoekt-index", "./cmd/zoekt"]
+    },
+    {
+      "name": "hypergrep",
+      "version": "v0.1.1",
+      "repository": "https://github.com/p-ranav/hypergrep.git",
+      "commit": "f5e55ca6e6f4f1c49a10f04b319b1359642097f6",
+      "build": "vcpkg-cmake",
+      "vcpkg": {
+        "repository": "https://github.com/microsoft/vcpkg.git",
+        "commit": "662dbb50e63af15baa2909b7eac5b1b87e86a0aa",
+        "commit_source": "hypergrep v0.1.1 README, Vcpkg Installed Libraries",
+        "packages": ["concurrentqueue", "fmt", "argparse", "libgit2", "hyperscan"],
+        "triplet": "arm64-osx"
+      }
     }
   ],
   "source_builds": [
@@ -43,7 +151,7 @@
       "version": "3.12",
       "url": "https://ftpmirror.gnu.org/grep/grep-3.12.tar.xz",
       "sha256": "2649b27c0e90e632eadcd757be06c6e9a4f48d941de51e7c0f83ff76408a07b9",
-      "checksum_source": "https://formulae.brew.sh/api/formula/grep.json"
+      "checksum_source": "https://lists.gnu.org/archive/html/info-gnu/2025-04/msg00008.html"
     },
     {
       "name": "ugrep",
@@ -51,6 +159,13 @@
       "url": "https://github.com/Genivia/ugrep/archive/refs/tags/v7.8.5.tar.gz",
       "sha256": "f080ab6cd9d96a5357570cb60a99e09ebe5eef11cf322c35373dbe815378a1f2",
       "checksum_source": "https://formulae.brew.sh/api/formula/ugrep.json"
+    },
+    {
+      "name": "ctags",
+      "version": "6.2.1",
+      "url": "https://github.com/universal-ctags/ctags/releases/download/v6.2.1/universal-ctags-6.2.1.tar.gz",
+      "sha256": "2c63efe9e0e083dc50e6fdd8c5414781cc8873d8c8940cf553c01870ed962f8c",
+      "checksum_source": "https://api.github.com/repos/universal-ctags/ctags/releases/257232554"
     }
   ]
 }
