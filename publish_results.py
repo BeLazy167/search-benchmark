@@ -501,6 +501,17 @@ def _december_sections(root, summary):
                     setup[tool] = metrics
     if setup:
         summary["text_setup"] = setup
+    # One interleaved run of every speed setting beside its baseline, so both sides share machine noise.
+    paired = _read(root, "text-results-paired.json", True)
+    if paired is not MISSING:
+        allowed = TEXT_TOOLS.union(*EXTRA_TEXT_GROUPS.values())
+        groups = {}
+        for row in _array(_object(paired).get("trials")):
+            row = _object(row)
+            if row.get("tool") not in allowed:
+                raise InvalidResults("a text artifact has an unsupported tool identifier")
+            groups.setdefault(row["tool"], []).append(row)
+        summary["paired_settings"] = {tool: _text_metrics(groups[tool]) for tool in sorted(groups)}
     if errors:
         summary["text_error_trials"] = errors
     literal = _read(root, "fff/mcp-literal-results.json", True)
@@ -556,6 +567,18 @@ def _december_sections(root, summary):
             metrics["exact_literal_count"] = sum(per_query.values())
             metrics["false_positive"] = sum(c["false_positive"] for c in checks)
             metrics["false_negative"] = sum(c["false_negative"] for c in checks)
+            # The same tool's single-query cost for all literals: sum of per-query medians.
+            single = {}
+            for row in _array(text.get("trials")):
+                if row.get("tool") == tool and row.get("trial", -1) >= 0:
+                    single.setdefault(row["query_id"], []).append(_number(row["milliseconds"]))
+            if single:
+                medians = []
+                for values in single.values():
+                    values = sorted(values)
+                    middle = len(values) // 2
+                    medians.append(values[middle] if len(values) % 2 else (values[middle - 1] + values[middle]) / 2)
+                metrics["single_query_sum_of_medians_ms"] = sum(medians)
             result[tool] = metrics
         summary["batch"] = result
     variants = {}
