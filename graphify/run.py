@@ -24,6 +24,7 @@ def main():
     p.add_argument("--queries", type=Path)
     p.add_argument("--skip-index", action="store_true")
     p.add_argument("--repeats", type=int, default=5)
+    p.add_argument("--max-workers", default="4", help="October used 4; pass 1 or another count to compare")
     a = p.parse_args()
     out = a.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -65,6 +66,7 @@ def main():
             "corpus": str(a.corpus.resolve()),
             "network_denied": True,
             "mode": "local AST only; no clustering, no semantic LLM pass",
+            "max_workers": a.max_workers,
             "runs": [],
         }
     )
@@ -110,7 +112,7 @@ def main():
             "--out",
             str(graph_dir),
             "--max-workers",
-            "4",
+            a.max_workers,
         ]
         run("initial-index", args)
         raw = json.loads(graph.read_text())
