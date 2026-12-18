@@ -26,6 +26,11 @@ COMMANDS = {
     "readtags": ["tools/ctags/bin/readtags", "--version"],
     "fff-mcp": ["fff/fff-mcp", "--version"],
     "codebase-memory-mcp": ["tools/codebase-memory-mcp", "--version"],
+    "zoekt-index": ["tools/zoekt/bin/zoekt-index", "-version"],
+    "csearch": ["tools/codesearch/bin/csearch", "-h"],
+    "probe": ["tools/probe/probe-v0.5.0-aarch64-apple-darwin/probe", "--version"],
+    "fcs": ["tools/fast_code_search/fcs", "--version"],
+    "hypergrep": ["tools/hypergrep/bin/hypergrep", "--version"],
 }
 
 
@@ -34,28 +39,29 @@ def main():
     p.add_argument("--runs", type=int, help="fixed run count; default lets hyperfine choose")
     p.add_argument("--output", type=Path, default=BASE / "startup-results.json")
     a = p.parse_args()
-    names, missing, argv = [], {}, [HYPERFINE, "--warmup", "3", "--shell=none", "--style", "basic"]
-    if a.runs:
-        argv += ["--runs", str(a.runs)]
+    base = [HYPERFINE, "--warmup", "3", "--shell=none", "--style", "basic"] + (["--runs", str(a.runs)] if a.runs else [])
+    # Tools with no exit-0 no-op (usage text exits 1 or 2) run in a second pass with --ignore-failure.
+    passes, missing, exits = {"exit0": [], "nonzero": []}, {}, {}
     for name, command in COMMANDS.items():
         binary = command[0] if command[0].startswith("/") else str(BASE / command[0])
         if not Path(binary).is_file():
             missing[name] = "not installed: " + binary
             continue
         probe = subprocess.run([binary, *command[1:]], capture_output=True, stdin=subprocess.DEVNULL, timeout=30)
-        if probe.returncode:
-            missing[name] = f"exited {probe.returncode}"
+        exits[name] = probe.returncode
+        passes["exit0" if probe.returncode == 0 else "nonzero"] += ["-n", name, " ".join([binary, *command[1:]])]
+    data = {"results": [], "skipped": missing, "exit_codes": exits}
+    for label, args in passes.items():
+        if not args:
             continue
-        names.append(name)
-        argv += ["-n", name, " ".join([binary, *command[1:]])]
-    raw = BASE / "work" / "hyperfine-startup.json"
-    raw.parent.mkdir(exist_ok=True)
-    subprocess.run(argv + ["--export-json", str(raw)], check=True)
-    data = json.loads(raw.read_text())
-    data["skipped"] = missing
+        raw = BASE / "work" / f"hyperfine-startup-{label}.json"
+        raw.parent.mkdir(exist_ok=True)
+        flags = ["--ignore-failure"] if label == "nonzero" else []
+        subprocess.run(base + flags + args + ["--export-json", str(raw)], check=True)
+        data["results"] += json.loads(raw.read_text())["results"]
     a.output.write_text(json.dumps(data, indent=2) + "\n")
     for r in data["results"]:
-        print(r["command"], "median_ms", round(r["median"] * 1000, 3), "runs", len(r["times"]))
+        print(r["command"], "median_ms", round(r["median"] * 1000, 3), "runs", len(r["times"]), "exit", exits[r["command"]])
     for name, why in missing.items():
         print(name, "skipped:", why)
 
