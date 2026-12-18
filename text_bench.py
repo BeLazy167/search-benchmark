@@ -30,7 +30,9 @@ GROUPS = {
     "ugrep-index": ["ugrep-indexed"],
     "gnu-grep-utf8": ["gnu-grep-utf8"],
     "fff-settings": ["fff-sdk-no-content-indexing", "fff-sdk-no-mmap-cache"],
-    "deferred": ["codesearch", "zoekt", "zoekt-max-trigrams", "probe"],
+    "deferred": ["codesearch", "zoekt", "zoekt-max-trigrams", "probe", "probe-timeout-300"],
+    # Needs work/fcs/corpus.fcsidx from `offline.py --loopback ... fcs_index.py` first.
+    "fcs": ["fast-code-search"],
 }
 
 
@@ -294,11 +296,47 @@ def make_zoekt(name, *index_flags):
     return make
 
 
-def make_probe(ctx):
+def make_fast_code_search(ctx):
+    """Search the saved index with `fcs --offline`, 1,000 hits per page, until a short page."""
+    index = ctx.work / "fcs" / "corpus.fcsidx"
+    if not index.exists():
+        raise RuntimeError("missing work/fcs/corpus.fcsidx; run offline.py --loopback ... fcs_index.py first")
+    binary = str(BASE / "tools/fast_code_search/fcs")
+    argv = [binary, "search", "--offline", "--index-path", str(index), "-s", "-n", "1000", "--format", "vimgrep"]
+    prefix = str(ctx.corpus) + "/"
+
+    def search(query):
+        matches, output_bytes, pages = set(), 0, 0
+        while True:
+            proc = subprocess.run(argv + ["--offset", str(pages * 1000), "--", query],
+                                  cwd=ctx.corpus, env={**C_ENV, "HOME": str(ctx.work / "fcs")}, capture_output=True)
+            if proc.returncode not in (0, 1):
+                raise ToolError(f"exited {proc.returncode}: {proc.stderr[:500]!r}")
+            lines = [l for l in proc.stdout.split(b"\n") if l]
+            for line in lines:
+                try:
+                    path, number, _ = line.split(b":", 2)
+                    matches.add((path.decode().removeprefix(prefix).removeprefix("./"), int(number)))
+                except ValueError as error:
+                    raise ToolError(f"unparsed output line: {line[:200]!r}") from error
+            output_bytes += len(proc.stdout)
+            pages += 1
+            if len(lines) < 1000:
+                return matches, output_bytes, pages
+            if pages > 10000:
+                raise ToolError("fcs pagination made no progress")
+
+    setup = json.loads((ctx.work / "fcs" / "index-result.json").read_text())
+    return Config(search=search, command=argv, binary=binary, version=[binary, "--version"], setup=setup)
+
+
+def make_probe(ctx, timeout=None):
     """Probe returns ranked code blocks, not lines. Score every line inside a returned block,
     so exact sets are unlikely; true positives still show how much of the oracle it covers."""
     binary = str(BASE / "tools/probe/probe-v0.5.0-aarch64-apple-darwin/probe")
     argv = [binary, "search", "--exact", "--allow-tests", "--format", "json"]
+    if timeout:
+        argv += ["--timeout", str(timeout)]
 
     def search(query):
         proc = subprocess.run(argv + ["--", query, "."], cwd=ctx.corpus, env=C_ENV, capture_output=True)
@@ -338,6 +376,8 @@ FACTORIES = {
     "zoekt": make_zoekt("zoekt"),
     "zoekt-max-trigrams": make_zoekt("zoekt-max-trigrams", "-max_trigram_count", "1000000"),
     "probe": make_probe,
+    "probe-timeout-300": lambda ctx: make_probe(ctx, timeout=300),
+    "fast-code-search": make_fast_code_search,
 }
 
 

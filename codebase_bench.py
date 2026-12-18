@@ -39,11 +39,11 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--repeats", type=int, default=7)
     parser.add_argument("--mode", choices=["full", "moderate", "fast"], default="full")
-    parser.add_argument("--workers", type=int, default=4, help="CBM_WORKERS; October used 4")
+    parser.add_argument("--workers", default="4", help="CBM_WORKERS; October used 4; auto leaves it unset")
     a = parser.parse_args()
     if a.repeats < 1:
         parser.error("--repeats must be positive")
-    out = BASE / "codebase" / (a.mode if a.workers == 4 else f"{a.mode}-workers-{a.workers}")
+    out = BASE / "codebase" / (a.mode if a.workers == "4" else f"{a.mode}-workers-{a.workers}")
     out.mkdir(parents=True, exist_ok=True)
     cache = out / "cache"
     cache.mkdir(exist_ok=True)
@@ -56,8 +56,9 @@ def main():
         "CBM_CACHE_DIR": str(cache),
         "XDG_CONFIG_HOME": str(out / "config"),
         "CBM_LSP_DISABLED": "1",
-        "CBM_WORKERS": str(a.workers),
     }
+    if a.workers != "auto":
+        env["CBM_WORKERS"] = a.workers
     prefix = [BINARY] if os.environ.get("SEARCH_BENCHMARK_OFFLINE") == "1" else [
         "/usr/bin/sandbox-exec",
         "-p",

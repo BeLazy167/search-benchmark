@@ -34,10 +34,14 @@ def lookup(readtags, tags, name):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--repeats", type=int, default=7)
-    p.add_argument("--output", type=Path, default=BASE / "ctags-results.json")
+    p.add_argument("--output", type=Path)
+    p.add_argument("--map-tsx", action="store_true",
+                   help="also parse .tsx files as TypeScript (ctags 6.2.1 maps only *.ts by default)")
     a = p.parse_args()
     if a.repeats < 1:
         p.error("--repeats must be positive")
+    a.output = a.output or BASE / ("ctags-results-map-tsx.json" if a.map_tsx else "ctags-results.json")
+    extra = ["--map-TypeScript=+.tsx"] if a.map_tsx else []
     bin_dir = BASE / "tools/ctags/bin"
     ctags, readtags = str(bin_dir / "ctags"), str(bin_dir / "readtags")
     corpus = BASE / "corpus"
@@ -49,7 +53,7 @@ def main():
     tags.unlink(missing_ok=True)
     start = time.perf_counter()
     build = subprocess.run(
-        [ctags, "--options=NONE", "--sort=yes", "--excmd=number", "-f", str(tags), "-L", str(file_list)],
+        [ctags, "--options=NONE", *extra, "--sort=yes", "--excmd=number", "-f", str(tags), "-L", str(file_list)],
         cwd=corpus, env=ENV, capture_output=True, text=True,
     )
     build_seconds = time.perf_counter() - start
@@ -71,6 +75,7 @@ def main():
             "files_with_tags": len(tagged_files),
             "stderr_lines": len([l for l in build.stderr.splitlines() if "No options will be read" not in l]),
         },
+        "extra_options": extra,
         "timing_boundary": "fresh readtags process + capture + parse per symbol; tag build timed separately",
         "trials": [],
     }
