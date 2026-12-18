@@ -71,6 +71,8 @@ def main():
     locked = json.loads((BASE / "tool-lock.json").read_text())["assets"]
     downloads = BASE / "tools/downloads"
     downloads.mkdir(parents=True, exist_ok=True)
+    # Deferred assets (fast_code_search, Probe) belong to install_deferred_tools.py.
+    locked = [asset for asset in locked if not asset.get("deferred")]
     metadata = {asset["name"]: install(asset, downloads) for asset in locked}
 
     uv = shutil.which("uv")
@@ -87,7 +89,9 @@ def main():
     if not venv.exists():
         subprocess.run([uv, "venv", "--python", "3.13", str(venv)], env=env, check=True)
     subprocess.run(
-        [uv, "pip", "sync", "--python", str(venv / "bin/python"), str(BASE / "graphify/requirements.lock")],
+        # Every registry package carries SHA-256 hashes; Graphify itself is pinned by Git commit.
+        [uv, "pip", "sync", "--verify-hashes", "--python", str(venv / "bin/python"),
+         str(BASE / "graphify/requirements.lock")],
         env=env,
         check=True,
     )

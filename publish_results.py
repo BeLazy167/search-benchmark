@@ -31,6 +31,7 @@ EXTRA_TEXT_GROUPS = {
     "ripgrep16": {"ripgrep-in0", "ripgrep-j1", "ripgrep-mmap", "ripgrep-no-mmap"},
     "qgrep": {"qgrep-indexed", "qgrep-brute"},
     "ugrep-index": {"ugrep-indexed"},
+    "ugrep-threads": {"ugrep-j1"},
     "gnu-grep-utf8": {"gnu-grep-utf8"},
     "fff-settings": {"fff-sdk-no-content-indexing", "fff-sdk-no-mmap-cache"},
     "fcs": {"fast-code-search"},
@@ -45,6 +46,14 @@ SYMBOL_ARTIFACTS = {
     "universal-ctags-map-tsx": "ctags-results-map-tsx.json",
 }
 CODEBASE_VARIANTS = ("full-workers-auto", "moderate", "fast")
+# Each speed setting and the baseline it is compared with in the paired run.
+PAIRED_BASELINES = {
+    "ripgrep-in0": "ripgrep", "ripgrep-j1": "ripgrep", "ripgrep-mmap": "ripgrep",
+    "ripgrep-no-mmap": "ripgrep", "ugrep-j1": "ugrep", "ugrep-indexed": "ugrep",
+    "gnu-grep-utf8": "gnu-grep", "fff-sdk-no-content-indexing": "fff-sdk",
+    "fff-sdk-no-mmap-cache": "fff-sdk",
+}
+FFF_MCP_STARTUPS = ("no-warmup-content-indexing", "no-warmup-no-content-indexing")
 GRAPHIFY_VARIANTS = {"graphify-workers-auto": "graphify/run-auto", "graphify-workers-1": "graphify/run-w1"}
 STARTUP_TOOLS = frozenset({
     "noop-true", "ripgrep", "grep", "gnu-grep", "ugrep", "ugrep-indexer", "qgrep", "ast-grep",
@@ -202,7 +211,8 @@ def _text_metrics(rows):
     for row in rows:
         fp = _count(row.get("false_positive"))
         fn = _count(row.get("false_negative"))
-        if _flag(row.get("exact")) != (fp == 0 and fn == 0):
+        failed = "error" in row
+        if _flag(row.get("exact")) != (fp == 0 and fn == 0 and not failed):
             raise InvalidResults("exact flags must agree with false positives and negatives")
         if "true_positive" in row:
             tp = row["true_positive"]
@@ -231,6 +241,9 @@ def _complete_evidence(data):
     for field in ("has_more", "truncated"):
         if field in data and _flag(data[field]):
             raise InvalidResults("incomplete saved evidence is not supported")
+    # "gte" marks a truncated caller list; "unknown" (unresolved calls) is still scored.
+    if data.get("callers_total_relation") == "gte":
+        raise InvalidResults("incomplete saved evidence is not supported")
     return data
 
 
@@ -466,6 +479,59 @@ def build_summary(root):
     return summary
 
 
+def _quantile(values, fraction):
+    values = sorted(values)
+    return values[min(len(values) - 1, int(fraction * len(values)))]
+
+
+def _paired_ratios(groups):
+    """Setting time divided by baseline time for the same query in the same repetition."""
+    timings = {}
+    for tool, rows in groups.items():
+        for row in rows:
+            if row["trial"] >= 0:
+                timings[(tool, row["query_id"], row["trial"])] = _number(row["milliseconds"])
+    result = {}
+    for setting, baseline in PAIRED_BASELINES.items():
+        ratios, by_trial = [], {}
+        for (tool, query, trial), ms in timings.items():
+            if tool == baseline and (setting, query, trial) in timings and ms > 0:
+                ratio = timings[(setting, query, trial)] / ms
+                ratios.append(ratio)
+                by_trial.setdefault(trial, []).append(ratio)
+        if not ratios:
+            continue
+        trial_medians = [_quantile(values, 0.5) for values in by_trial.values()]
+        result[setting] = {
+            "baseline": baseline,
+            "pair_count": len(ratios),
+            "median_ratio": _quantile(ratios, 0.5),
+            "lower_quartile_ratio": _quantile(ratios, 0.25),
+            "upper_quartile_ratio": _quantile(ratios, 0.75),
+            "min_repetition_median_ratio": min(trial_medians),
+            "max_repetition_median_ratio": max(trial_medians),
+        }
+    return result
+
+
+def _batch_metrics(rows):
+    """One row per repetition with per-task checks; a task is exact only if exact in every repetition."""
+    measured = _measured(rows, "tool")
+    checks = [_object(c) for row in measured for c in _array(row.get("queries"))]
+    per_query = {}
+    for check in checks:
+        fp, fn = _count(check.get("false_positive")), _count(check.get("false_negative"))
+        if _flag(check.get("exact")) != (fp == 0 and fn == 0):
+            raise InvalidResults("exact flags must agree with false positives and negatives")
+        key = _identifier(check.get("query_id"))
+        per_query[key] = per_query.get(key, True) and check["exact"]
+    metrics = _timing(measured, "tool")
+    del metrics["query_count"]
+    metrics["task_count"] = len(per_query)
+    metrics["exact_task_count"] = sum(per_query.values())
+    return metrics
+
+
 def _setup_metrics(setup):
     """Copy only allowlisted numeric setup fields; paths and logs stay private."""
     setup = _object(setup)
@@ -475,6 +541,7 @@ def _setup_metrics(setup):
 def _december_sections(root, summary):
     """Optional sections for the December run; absent artifacts add nothing."""
     text = _object(_read(root, "text-results.json"))
+    full_query_count = max(metrics["query_count"] for metrics in summary["text"].values())
     setup = {}
     if "fff-sdk" in _object(text.get("setup", {})):
         setup["fff-sdk"] = _setup_metrics(text["setup"]["fff-sdk"])
@@ -492,6 +559,9 @@ def _december_sections(root, summary):
             groups.setdefault(row["tool"], []).append(row)
         for tool in sorted(groups):
             summary["text"][tool] = _text_metrics(groups[tool])
+            # A smoke run covers only a few queries; never publish it beside full runs.
+            if summary["text"][tool]["query_count"] != full_query_count:
+                raise InvalidResults("every text configuration must cover the full query set")
             failed = sum("error" in row for row in groups[tool] if row["trial"] >= 0)
             if failed:
                 errors[tool] = failed
@@ -512,6 +582,7 @@ def _december_sections(root, summary):
                 raise InvalidResults("a text artifact has an unsupported tool identifier")
             groups.setdefault(row["tool"], []).append(row)
         summary["paired_settings"] = {tool: _text_metrics(groups[tool]) for tool in sorted(groups)}
+        summary["paired_ratios"] = _paired_ratios(groups)
     if errors:
         summary["text_error_trials"] = errors
     literal = _read(root, "fff/mcp-literal-results.json", True)
@@ -572,7 +643,7 @@ def _december_sections(root, summary):
             for row in _array(text.get("trials")):
                 if row.get("tool") == tool and row.get("trial", -1) >= 0:
                     single.setdefault(row["query_id"], []).append(_number(row["milliseconds"]))
-            if single:
+            if single and set(single) == set(per_query):
                 medians = []
                 for values in single.values():
                     values = sorted(values)
@@ -581,6 +652,36 @@ def _december_sections(root, summary):
                 metrics["single_query_sum_of_medians_ms"] = sum(medians)
             result[tool] = metrics
         summary["batch"] = result
+    ast_batch = _read(root, "ast-results-tree-sitter-batch.json", True)
+    if ast_batch is not MISSING:
+        ast_batch = _object(ast_batch)
+        rows = _array(ast_batch.get("trials"))
+        if ast_batch.get("tool") != "tree-sitter-batch" or any(_object(r).get("tool") != "tree-sitter-batch" for r in rows):
+            raise InvalidResults("the AST artifact has an unsupported tool identifier")
+        summary["ast_batch"] = {"tree-sitter-batch": _batch_metrics(rows)}
+    startups = {}
+    for variant in FFF_MCP_STARTUPS:
+        data = _read(root, "fff/mcp-literal-" + variant + "-results.json", True)
+        if data is MISSING:
+            continue
+        data = _object(data)
+        tool = "fff-mcp-literal-" + variant
+        if data.get("tool") != tool:
+            raise InvalidResults("the MCP artifact has an unsupported tool identifier")
+        metrics = _text_metrics(_array(data.get("trials")))
+        metrics["initialize_seconds"] = _number(data.get("initialize_seconds"))
+        metrics["first_query_ms"] = _number(data.get("first_query_milliseconds"))
+        startups[tool] = metrics
+    literal = _read(root, "fff/mcp-literal-results.json", True)
+    if startups and literal is not MISSING:
+        literal = _object(literal)
+        if "first_query_milliseconds" in literal:
+            startups["fff-mcp-literal"] = {
+                "initialize_seconds": _number(literal.get("initialize_seconds")),
+                "first_query_ms": _number(literal["first_query_milliseconds"]),
+            }
+    if startups:
+        summary["fff_mcp_startup"] = startups
     variants = {}
     for variant in CODEBASE_VARIANTS:
         data = _read(root, "codebase/" + variant + "/query-results.json", True)

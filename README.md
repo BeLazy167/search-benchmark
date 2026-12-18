@@ -12,7 +12,7 @@ The December 17 run used **33 repositories and 15,098 committed files**, with on
 
 | Tool | Exact queries | Median ms | p95 ms |
 | --- | ---: | ---: | ---: |
-| fff MCP, literal mode | 35/35 | 2.02 | 71.66 |
+| fff MCP, literal mode | 35/35 | 1.71 | 53.96 |
 | fff SDK | 35/35 | 2.63 | 38.87 |
 | fff MCP | 33/35 | 3.93 | 100.56 |
 | Google codesearch | 33/35 | 8.18 | 100.83 |
@@ -130,7 +130,7 @@ python3 offline.py graphify/.venv/bin/python text_bench.py --repeats 7 \
 
 `offline.py` denies network and home-directory access and strips inherited credentials. Keep this temporary benchmark checkout outside your home directory, such as under `/tmp`, because the sandbox also denies access to benchmark files placed under your home. Codebase-memory needs `--local-ipc` for its isolated Unix socket; IP networking remains denied.
 
-`--configs` selects other literal configurations or groups: `ripgrep16`, `qgrep`, `ugrep-index`, `gnu-grep-utf8`, `fff-settings`, `deferred`, and `fcs`. Each group other than the default writes `text-results-<group>.json`. The `fcs` group needs an index built first with `python3 offline.py --loopback /usr/bin/python3 -I fcs_index.py`; that one step allows TCP on localhost only.
+`--configs` selects other literal configurations or groups: `ripgrep16`, `qgrep`, `ugrep-index`, `ugrep-threads`, `gnu-grep-utf8`, `fff-settings`, `deferred`, and `fcs`. Each group other than the default writes `text-results-<group>.json`. The `fcs` group needs an index built first with `python3 offline.py --loopback /usr/bin/python3 -I fcs_index.py`; that one step allows TCP on localhost only.
 
 Results go to `text-results.json`. Each trial records elapsed milliseconds, exact-match status, false positives, false negatives, and output size. Trial `-1` is warm-up. The terminal prints median latency and exact-match counts for each tool.
 
@@ -152,8 +152,10 @@ The source repositories must still contain the recorded commits; this command do
 Run these after preparation and tool setup:
 
 ```sh
-# fff's persistent MCP interface, including pagination
+# fff's persistent MCP interface, including pagination; --mode literal sends exact, case-sensitive
+# requests, and --startup tests the server's warmup and content-index flags in literal mode
 python3 offline.py graphify/.venv/bin/python fff_mcp_bench.py --repeats 7
+python3 offline.py graphify/.venv/bin/python fff_mcp_bench.py --repeats 7 --mode literal
 
 # AST graph indexing and symbol/caller queries
 python3 offline.py --local-ipc graphify/.venv/bin/python codebase_bench.py --repeats 7
@@ -165,6 +167,7 @@ python3 offline.py graphify/.venv/bin/python graph_queries.py --repeats 7
 # Syntax patterns, scored separately from resolved callers
 python3 offline.py graphify/.venv/bin/python ast_bench.py --repeats 7
 python3 offline.py graphify/.venv/bin/python ast_bench.py --repeats 7 --tool tree-sitter
+python3 offline.py graphify/.venv/bin/python ast_bench.py --repeats 7 --tool tree-sitter-batch
 
 # Symbol lookup with Universal Ctags; add --map-tsx to parse .tsx files as TypeScript
 python3 offline.py graphify/.venv/bin/python ctags_bench.py --repeats 7

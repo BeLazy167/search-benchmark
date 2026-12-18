@@ -22,7 +22,7 @@ def main():
               'ripgrep-j1': 'ripgrep, 1 thread', 'ripgrep-mmap': 'ripgrep, --mmap',
               'ripgrep-no-mmap': 'ripgrep, --no-mmap', 'qgrep-indexed': 'qgrep, indexed',
               'qgrep-brute': 'qgrep, brute force', 'ugrep-indexed': 'ugrep, indexed',
-              'gnu-grep-utf8': 'GNU grep, UTF-8 locale',
+              'gnu-grep-utf8': 'GNU grep, UTF-8 locale', 'ugrep-j1': 'ugrep, 1 thread',
               'fff-sdk-no-content-indexing': 'fff SDK, no content index',
               'fff-sdk-no-mmap-cache': 'fff SDK, no mmap cache', 'fast-code-search': 'fast_code_search',
               'codesearch': 'Google codesearch', 'zoekt': 'Zoekt', 'zoekt-max-trigrams': 'Zoekt, raised trigram limit',
@@ -56,7 +56,7 @@ def main():
     top = 1 - 1.15 / height
     fig.suptitle(f'Code search benchmark · {args.date}', x=.05, y=1 - .35 / height, ha='left', fontsize=19, fontweight='bold')
     fig.text(.05, 1 - .75 / height, f"{corpus['repo_count']} repositories · {corpus['file_count']:,} files · Apple M3 Pro · {args.os}")
-    fig.text(.05, .2 / height, 'Indexed tools and the SDK exclude index build time. CLI timings include process startup. fff MCP default mode uses smart case and fuzzy fallback.\nPrivate source dataset; warm runs on a shared workstation. This is not a general tool ranking.', fontsize=10, color='#465568')
+    fig.text(.05, .2 / height, 'Indexed tools and the SDK exclude index build time. CLI timings include process startup. fff MCP default mode uses smart case and fuzzy fallback.\nSetting rows ran in separate steps from their baselines; the report\'s paired table compares settings. Private source dataset; warm runs on a shared workstation. Not a general tool ranking.', fontsize=10, color='#465568')
     fig.subplots_adjust(top=top, bottom=1.25 / height, left=.17, right=.97, wspace=.45)
     fig.savefig(args.output, dpi=180, facecolor=fig.get_facecolor())
     plt.close(fig)

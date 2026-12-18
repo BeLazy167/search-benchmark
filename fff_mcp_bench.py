@@ -35,7 +35,15 @@ MODES = {
 }
 
 
-def make_client(corpus):
+# Startup flags from fff 0.12; "default" keeps eager warmup with the content index.
+STARTUPS = {
+    "default": [],
+    "no-warmup-content-indexing": ["--no-warmup", "--content-indexing"],
+    "no-warmup-no-content-indexing": ["--no-warmup", "--no-content-indexing"],
+}
+
+
+def make_client(corpus, extra=()):
     out = BASE / "fff"
     prefix = [] if os.environ.get("SEARCH_BENCHMARK_OFFLINE") == "1" else [
         "/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)(deny network*)"
@@ -44,6 +52,7 @@ def make_client(corpus):
         str(out / "fff-mcp"),
         "--no-update-check",
         "--no-watch",
+        *extra,
         "--frecency-db",
         str(out / "mcp-frecency"),
         "--history-db",
@@ -69,9 +78,13 @@ def main():
         default="default",
         help="default repeats the October request; literal asks for exact, case-sensitive matches",
     )
+    p.add_argument("--startup", choices=sorted(STARTUPS), default="default",
+                   help="server warmup and content-index flags; non-default values need --mode literal")
     a = p.parse_args()
     if a.repeats < 1:
         p.error("--repeats must be positive")
+    if a.startup != "default" and a.mode != "literal":
+        p.error("--startup variants are measured in literal mode only")
     paths = {
         f["path"] for f in json.loads((BASE / "manifest.json").read_text())["files"]
     }
@@ -82,8 +95,11 @@ def main():
     corpus = Path(temporary.name) / "corpus"
     shutil.copytree(BASE / "corpus", corpus)
     start = time.perf_counter()
-    client = make_client(corpus)
-    mode = MODES[a.mode]
+    client = make_client(corpus, STARTUPS[a.startup])
+    mode = dict(MODES[a.mode])
+    if a.startup != "default":
+        mode["tool"] += "-" + a.startup
+        mode["output"] = mode["output"].replace("-results.json", "-" + a.startup + "-results.json")
     result = {
         "tool": mode["tool"],
         "version": subprocess.run(
@@ -92,6 +108,7 @@ def main():
         "initialize_seconds": time.perf_counter() - start,
         "semantics": mode["semantics"],
         "request": mode["args"],
+        "server_flags": STARTUPS[a.startup],
         "trials": [],
     }
     rng = random.Random(617)
@@ -130,6 +147,7 @@ def main():
                         raise RuntimeError("MCP cursor loop")
                     seen_cursors.add(cursor)
                 elapsed = (time.perf_counter_ns() - start) / 1e6
+                result.setdefault("first_query_milliseconds", elapsed)
                 expected = {(x["path"], x["line"]) for x in q["expected"]}
                 result["trials"].append(
                     {
