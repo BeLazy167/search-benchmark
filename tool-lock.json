@@ -86,6 +86,61 @@
       "install": "tar",
       "dest": "tools/tree-sitter-python",
       "tool": "tree-sitter-python grammar"
+    },
+    {
+      "name": "fast_code_search-v0.26.1-aarch64-apple-darwin.tar.gz",
+      "url": "https://github.com/jburrow/fast_code_search/releases/download/v0.26.1/fast_code_search-v0.26.1-aarch64-apple-darwin.tar.gz",
+      "sha256": "b2029c0da80954dbfc03818d45109a3449c1b31642845250d68f18de5a2e9638",
+      "release": "v0.26.1",
+      "release_url": "https://github.com/jburrow/fast_code_search/releases/tag/v0.26.1",
+      "install": "tar",
+      "dest": "tools/fast_code_search",
+      "tool": "fast_code_search",
+      "sidecar_sha256": true
+    },
+    {
+      "name": "probe-v0.5.0-aarch64-apple-darwin.tar.gz",
+      "url": "https://github.com/probelabs/probe/releases/download/v0.5.0/probe-v0.5.0-aarch64-apple-darwin.tar.gz",
+      "sha256": "f67925fda4911b79c18d940d964a535edab2d1a390ab09a0b7a1ce1d53c707aa",
+      "checksum_source": "upstream .sha256 sidecar; the release has no GitHub asset digest",
+      "release": "v0.5.0",
+      "release_url": "https://github.com/probelabs/probe/releases/tag/v0.5.0",
+      "install": "tar",
+      "dest": "tools/probe",
+      "tool": "probe",
+      "sidecar_sha256": true
+    }
+  ],
+  "source_checkouts": [
+    {
+      "name": "codesearch",
+      "version": "v1.2.0",
+      "repository": "https://github.com/google/codesearch.git",
+      "commit": "8ba29bd255b740aee4eb4e4ddb5d7ec0b4d9f23e",
+      "build": "go",
+      "packages": ["./cmd/cindex", "./cmd/csearch"]
+    },
+    {
+      "name": "zoekt",
+      "version": "commit 273b279f19 (2026-12-11); upstream publishes no release",
+      "repository": "https://github.com/sourcegraph/zoekt.git",
+      "commit": "273b279f1963225e474de2225f1867f2d3d45393",
+      "build": "go",
+      "packages": ["./cmd/zoekt-index", "./cmd/zoekt"]
+    },
+    {
+      "name": "hypergrep",
+      "version": "v0.1.1",
+      "repository": "https://github.com/p-ranav/hypergrep.git",
+      "commit": "f5e55ca6e6f4f1c49a10f04b319b1359642097f6",
+      "build": "vcpkg-cmake",
+      "vcpkg": {
+        "repository": "https://github.com/microsoft/vcpkg.git",
+        "commit": "662dbb50e63af15baa2909b7eac5b1b87e86a0aa",
+        "commit_source": "hypergrep v0.1.1 README, Vcpkg Installed Libraries",
+        "packages": ["concurrentqueue", "fmt", "argparse", "libgit2", "hyperscan"],
+        "triplet": "arm64-osx"
+      }
     }
   ],
   "source_builds": [
