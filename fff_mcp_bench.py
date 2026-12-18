@@ -8,11 +8,31 @@ from pathlib import Path
 import random
 import re
 import shutil
+import subprocess
 import tempfile
 import time
 from mcp_client import Client, text_result
 
 BASE = Path(__file__).resolve().parent
+# A literal miss still lists fuzzy suggestions under this label; they are not matches.
+APPROXIMATE = re.compile(r"^0 exact matches\. \d+ approximate:")
+MODES = {
+    "default": {
+        "tool": "fff-mcp",
+        "output": "fff/mcp-results.json",
+        "args": {"context": 1, "maxResults": 1000000},
+        "skip_approximate": False,
+        "semantics": "October request: auto mode, smart case, fuzzy fallback counted as returned matches",
+    },
+    "literal": {
+        "tool": "fff-mcp-literal",
+        "output": "fff/mcp-literal-results.json",
+        "args": {"mode": "literal", "case": "sensitive", "context": 0,
+                 "maxResults": 1000000, "definitions_only": False},
+        "skip_approximate": True,
+        "semantics": "explicit literal, case-sensitive, no context; labelled approximate suggestions excluded",
+    },
+}
 
 
 def make_client(corpus):
@@ -43,6 +63,12 @@ def make_client(corpus):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--repeats", type=int, default=7)
+    p.add_argument(
+        "--mode",
+        choices=sorted(MODES),
+        default="default",
+        help="default repeats the October request; literal asks for exact, case-sensitive matches",
+    )
     a = p.parse_args()
     if a.repeats < 1:
         p.error("--repeats must be positive")
@@ -57,11 +83,15 @@ def main():
     shutil.copytree(BASE / "corpus", corpus)
     start = time.perf_counter()
     client = make_client(corpus)
+    mode = MODES[a.mode]
     result = {
-        "tool": "fff-mcp",
-        "version": "0.11.0",
+        "tool": mode["tool"],
+        "version": subprocess.run(
+            [str(BASE / "fff/fff-mcp"), "--version"], capture_output=True, text=True
+        ).stdout.strip(),
         "initialize_seconds": time.perf_counter() - start,
-        "semantics": "smart-case + automatic fuzzy fallback, max 10 matches/file; not equivalent to exact grep",
+        "semantics": mode["semantics"],
+        "request": mode["args"],
         "trials": [],
     }
     rng = random.Random(617)
@@ -76,12 +106,14 @@ def main():
                 size = 0
                 pages = 0
                 while True:
-                    args = {"query": q["query"], "context": 1, "maxResults": 1000000}
+                    args = {"query": q["query"], **mode["args"]}
                     if cursor:
                         args["cursor"] = cursor
                     text = text_result(client.call("grep", args))
                     size += len(text.encode())
                     pages += 1
+                    if mode["skip_approximate"] and APPROXIMATE.match(text):
+                        break
                     current = None
                     for line in text.split("\n"):
                         candidate = re.split(r" \(| - | git:", line, maxsplit=1)[0]
@@ -116,9 +148,9 @@ def main():
                         "missing_examples": sorted(expected - actual)[:5],
                     }
                 )
-            (BASE / "fff/mcp-results.json").write_text(json.dumps(result, indent=2))
+            (BASE / mode["output"]).write_text(json.dumps(result, indent=2))
             print("fff MCP trial", trial, flush=True)
-        for q in json.loads((BASE / "relationships.json").read_text()):
+        for q in json.loads((BASE / "relationships.json").read_text()) if a.mode == "default" else []:
             text = text_result(
                 client.call(
                     "grep",

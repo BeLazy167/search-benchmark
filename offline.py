@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run a benchmark without network, home-directory access, or inherited credentials."""
 
+import json
 import os
 from pathlib import Path
 import shutil
@@ -31,8 +32,10 @@ def main():
     )
     isolated = root / "offline-state"
     isolated.mkdir(exist_ok=True, mode=0o700)
+    lock = json.loads((root / "tool-lock.json").read_text())["assets"]
+    rg_dir = (root / next(a["binary"] for a in lock if a.get("tool") == "ripgrep")).parent
     env = {
-        "PATH": os.pathsep.join([str(root / "tools/ripgrep-15.2.0-aarch64-apple-darwin"), str(root / "tools"), "/usr/bin", "/bin"]),
+        "PATH": os.pathsep.join([str(rg_dir), str(root / "tools"), "/usr/bin", "/bin"]),
         "LC_ALL": "C",
         "XDG_CONFIG_HOME": str(isolated / "config"),
         "XDG_CACHE_HOME": str(isolated / "cache"),

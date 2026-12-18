@@ -1,4 +1,4 @@
-graphifyy @ git+https://github.com/Graphify-Labs/graphify.git@10130e79ed9caf8f60d998073e097531eaa1a395
+graphifyy @ git+https://github.com/Graphify-Labs/graphify.git@8eb5e25e13da200fd8bef51aa07a45626f690acc
 networkx==3.7
 numpy==2.5.4
 pyyaml==6.0.3

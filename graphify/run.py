@@ -13,7 +13,7 @@ import subprocess
 import time
 
 HERE = Path(__file__).resolve().parent
-COMMIT = "10130e79ed9caf8f60d998073e097531eaa1a395"
+COMMIT = "8eb5e25e13da200fd8bef51aa07a45626f690acc"
 
 
 def main():
@@ -58,7 +58,7 @@ def main():
         if a.skip_index and result_file.exists()
         else {
             "tool": "graphify",
-            "version": "0.9.91",
+            "version": "0.9.130",
             "commit": COMMIT,
             "platform": platform.platform(),
             "python": platform.python_version(),
