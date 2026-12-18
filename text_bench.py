@@ -30,6 +30,7 @@ GROUPS = {
     "ugrep-index": ["ugrep-indexed"],
     "gnu-grep-utf8": ["gnu-grep-utf8"],
     "fff-settings": ["fff-sdk-no-content-indexing", "fff-sdk-no-mmap-cache"],
+    "deferred": ["codesearch", "zoekt", "zoekt-max-trigrams", "probe"],
 }
 
 
@@ -230,6 +231,93 @@ def make_fff(name, **options):
     return make
 
 
+def re2_escape(literal):
+    return "".join("\\" + c if c in "\\.+*?()|[]{}^$" else c for c in literal)
+
+
+def build_index(ctx, name, command, env):
+    """Run a one-time index build, keep its log out of the results, return timing and log size."""
+    index = ctx.work / name
+    if index.exists():
+        shutil.rmtree(index)
+    index.mkdir()
+    start = time.perf_counter()
+    proc = subprocess.run(command(index), env=env, capture_output=True, text=True)
+    seconds = time.perf_counter() - start
+    (index.parent / (name + "-build.log")).write_text(proc.stdout + proc.stderr)
+    if proc.returncode:
+        raise RuntimeError(f"{name} index build exited {proc.returncode}; see work/{name}-build.log")
+    return index, {
+        "index_seconds": seconds,
+        "index_bytes": sum(p.stat().st_size for p in index.rglob("*") if p.is_file()),
+        "build_log_lines": len((proc.stdout + proc.stderr).splitlines()),
+    }
+
+
+def make_codesearch(ctx):
+    bin_dir = BASE / "tools/codesearch/bin"
+    env = {**C_ENV, "CSEARCHINDEX": str(ctx.work / "codesearch" / "csearchindex")}
+    _, setup = build_index(ctx, "codesearch", lambda index: [str(bin_dir / "cindex"), str(ctx.corpus)], env)
+    # cindex never sets index.LogSkip, so files it drops (a line over 2,000 bytes, more than
+    # 20,000 trigrams) leave no log line; they show up only as false negatives.
+    setup["skipped_files"] = "not reported by cindex v1.2.0"
+    argv = [str(bin_dir / "csearch"), "-n"]
+    config = cli(argv, ctx.corpus, env=env, tail=lambda q: [re2_escape(q)], strip=str(ctx.corpus) + "/")
+    config.version, config.setup = None, setup
+    return config
+
+
+def make_zoekt(name, *index_flags):
+    """Default zoekt-index skips files with more than 20,000 distinct trigrams; the tuned
+    variant raises -max_trigram_count so every corpus file is indexed. A quoted query term
+    is unescaped once and then read as a regex, and bare terms also match file names."""
+
+    def make(ctx):
+        bin_dir = BASE / "tools/zoekt/bin"
+        index, setup = build_index(
+            ctx, name,
+            lambda index: [str(bin_dir / "zoekt-index"), "-disable_ctags", *index_flags, "-index", str(index), str(ctx.corpus)],
+            C_ENV)
+        setup["index_flags"] = list(index_flags)
+        # zoekt-index -version prints usage and exits 1; the lock's commit pin is the version.
+        lock = json.loads((BASE / "tool-lock.json").read_text())["source_checkouts"]
+        setup["version"] = next(item["commit"] for item in lock if item["name"] == "zoekt")
+
+        def query(literal):
+            quoted = re2_escape(literal).replace("\\", "\\\\").replace('"', '\\"')
+            return ['case:yes content:"' + quoted + '"']
+
+        config = cli([str(bin_dir / "zoekt"), "-index_dir", str(index)], ctx.corpus, tail=query, stderr_is_error=True)
+        config.version, config.setup = None, setup
+        return config
+
+    return make
+
+
+def make_probe(ctx):
+    """Probe returns ranked code blocks, not lines. Score every line inside a returned block,
+    so exact sets are unlikely; true positives still show how much of the oracle it covers."""
+    binary = str(BASE / "tools/probe/probe-v0.5.0-aarch64-apple-darwin/probe")
+    argv = [binary, "search", "--exact", "--allow-tests", "--format", "json"]
+
+    def search(query):
+        proc = subprocess.run(argv + ["--", query, "."], cwd=ctx.corpus, env=C_ENV, capture_output=True)
+        if proc.returncode:
+            raise ToolError(f"exited {proc.returncode}: {proc.stderr[:500]!r}")
+        start = proc.stdout.find(b"{")
+        if start < 0:
+            raise ToolError("no JSON in output")
+        matches = set()
+        for block in json.loads(proc.stdout[start:])["results"]:
+            first, last = block["lines"]
+            path = block["file"].removeprefix("./")
+            matches.update((path, n) for n in range(first, last + 1))
+        return matches, len(proc.stdout), 1
+
+    return Config(search=search, command=argv, binary=binary, version=[binary, "--version"],
+                  setup={"scoring": "every line of each returned code block; --exact is case-insensitive"})
+
+
 FACTORIES = {
     "ripgrep": lambda ctx: cli(ripgrep_argv(ctx), ctx.corpus),
     "grep": lambda ctx: cli(["/usr/bin/grep", "-r", "-F", "-n", "-H"], ctx.corpus),
@@ -246,6 +334,10 @@ FACTORIES = {
     "gnu-grep-utf8": lambda ctx: cli(gnu_grep_argv(ctx), ctx.corpus, env={**C_ENV, "LC_ALL": "en_US.UTF-8"}),
     "fff-sdk-no-content-indexing": make_fff("fff-sdk-no-content-indexing", enable_content_indexing=False),
     "fff-sdk-no-mmap-cache": make_fff("fff-sdk-no-mmap-cache", enable_mmap_cache=False),
+    "codesearch": make_codesearch,
+    "zoekt": make_zoekt("zoekt"),
+    "zoekt-max-trigrams": make_zoekt("zoekt-max-trigrams", "-max_trigram_count", "1000000"),
+    "probe": make_probe,
 }
 
 
@@ -330,6 +422,7 @@ def main():
             if configs[name].version:
                 proc = subprocess.run(configs[name].version, env=C_ENV, capture_output=True, text=True)
                 results["versions"][name] = ((proc.stdout + proc.stderr).splitlines() or [""])[0]
+            if configs[name].binary:
                 results["versions"][name + "_sha256"] = sha256(configs[name].binary)
             print("ready", name, json.dumps(results["setup"][name], default=str)[:300], flush=True)
         if "fff-sdk" in configs:
