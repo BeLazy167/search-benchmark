@@ -26,6 +26,31 @@ import tempfile
 
 TEXT_TOOLS = frozenset({"ripgrep", "grep", "fff-sdk", "ugrep", "gnu-grep"})
 TOOL_ALLOWLIST = TEXT_TOOLS | {"fff-mcp", "codebase-memory-mcp", "graphify", "ast-grep"}
+# December additions. Each extra literal group writes text-results-<group>.json.
+EXTRA_TEXT_GROUPS = {
+    "ripgrep16": {"ripgrep-in0", "ripgrep-j1", "ripgrep-mmap", "ripgrep-no-mmap"},
+    "qgrep": {"qgrep-indexed", "qgrep-brute"},
+    "ugrep-index": {"ugrep-indexed"},
+    "gnu-grep-utf8": {"gnu-grep-utf8"},
+    "fff-settings": {"fff-sdk-no-content-indexing", "fff-sdk-no-mmap-cache"},
+    "fcs": {"fast-code-search"},
+    "deferred": {"codesearch", "zoekt", "zoekt-max-trigrams", "probe", "probe-timeout-300"},
+}
+SETUP_FIELDS = (
+    "index_seconds", "build_seconds", "unchanged_update_seconds", "scan_seconds",
+    "warmup_seconds", "index_bytes", "database_bytes",
+)
+SYMBOL_ARTIFACTS = {
+    "universal-ctags": "ctags-results.json",
+    "universal-ctags-map-tsx": "ctags-results-map-tsx.json",
+}
+CODEBASE_VARIANTS = ("full-workers-auto", "moderate", "fast")
+GRAPHIFY_VARIANTS = {"graphify-workers-auto": "graphify/run-auto", "graphify-workers-1": "graphify/run-w1"}
+STARTUP_TOOLS = frozenset({
+    "noop-true", "ripgrep", "grep", "gnu-grep", "ugrep", "ugrep-indexer", "qgrep", "ast-grep",
+    "tree-sitter", "ctags", "readtags", "fff-mcp", "codebase-memory-mcp", "zoekt-index",
+    "csearch", "probe", "fcs", "hypergrep",
+})
 MISSING = object()
 COUNT_FIELDS = (
     "match_count", "actual_count", "expected_count", "true_positive",
@@ -209,11 +234,11 @@ def _complete_evidence(data):
     return data
 
 
-def _codebase_callers(root, task):
+def _codebase_callers(root, task, directory="codebase/full"):
     identifier = _identifier(task.get("id"))
     if identifier in (".", "..") or "/" in identifier or "\\" in identifier:
         raise InvalidResults("evidence identifiers must be single filenames")
-    raw = _object(_read(root, "codebase/full/evidence/" + identifier + ".json", True))
+    raw = _object(_read(root, directory + "/evidence/" + identifier + ".json", True))
     search = _complete_evidence(raw.get("search_graph"))
     targets = set()
     for node in _array(search.get("results")):
@@ -245,7 +270,7 @@ def _codebase_callers(root, task):
     return True, actual
 
 
-def _caller_metrics(root, tool, identifiers, data):
+def _caller_metrics(root, tool, identifiers, data, directory="codebase/full"):
     relationships = _read(root, "relationships.json", True)
     if relationships is MISSING:
         _unsupported(tool)
@@ -278,7 +303,7 @@ def _caller_metrics(root, tool, identifiers, data):
                 for caller in _array(task.get("expected_callers"))
             }
             if tool == "codebase-memory-mcp":
-                found, actual = _codebase_callers(root, task)
+                found, actual = _codebase_callers(root, task, directory)
             else:
                 edge = edges.get(identifier)
                 if edge is None:
@@ -299,7 +324,7 @@ def _caller_metrics(root, tool, identifiers, data):
         return None
 
 
-def _graph_metrics(root, tool, data):
+def _graph_metrics(root, tool, data, directory="codebase/full"):
     data = _object(data)
     if data.get("tool") != tool:
         raise InvalidResults("a graph artifact has an unsupported tool identifier")
@@ -333,9 +358,14 @@ def _graph_metrics(root, tool, data):
             metrics["successful_query_count"] = _successful_queries(subset, "id", success_fields)
         result["symbol_query" if kind == "symbol" else "caller_query"] = metrics
         if kind == "callers":
-            callers = _caller_metrics(root, tool, {row["id"] for row in subset}, data)
+            callers = _caller_metrics(root, tool, {row["id"] for row in subset}, data, directory)
             if callers is not None:
                 result["same_file_callers"] = callers
+            # codebase-memory 0.13 marks caller lists "unknown" when unresolved calls
+            # might also reach the target; count those measured trials.
+            relations = [row.get("callers_total_relation") for row in subset]
+            if any(relation is not None for relation in relations):
+                result["caller_coverage_unknown_trials"] = sum(r == "unknown" for r in relations)
     if tool == "codebase-memory-mcp" and "index" in data:
         index = _object(data["index"])
         if _count(index.get("returncode")) != 0:
@@ -432,7 +462,139 @@ def build_summary(root):
             raise InvalidResults("index results contain no supported measurements")
     if graphs:
         summary["graphs"] = graphs
+    _december_sections(root, summary)
     return summary
+
+
+def _setup_metrics(setup):
+    """Copy only allowlisted numeric setup fields; paths and logs stay private."""
+    setup = _object(setup)
+    return {field: _number(setup[field]) for field in SETUP_FIELDS if setup.get(field) is not None}
+
+
+def _december_sections(root, summary):
+    """Optional sections for the December run; absent artifacts add nothing."""
+    text = _object(_read(root, "text-results.json"))
+    setup = {}
+    if "fff-sdk" in _object(text.get("setup", {})):
+        setup["fff-sdk"] = _setup_metrics(text["setup"]["fff-sdk"])
+    errors = {}
+    for group, tools in EXTRA_TEXT_GROUPS.items():
+        data = _read(root, "text-results-" + group + ".json", True)
+        if data is MISSING:
+            continue
+        data = _object(data)
+        groups = {}
+        for row in _array(data.get("trials")):
+            row = _object(row)
+            if row.get("tool") not in tools:
+                raise InvalidResults("a text artifact has an unsupported tool identifier")
+            groups.setdefault(row["tool"], []).append(row)
+        for tool in sorted(groups):
+            summary["text"][tool] = _text_metrics(groups[tool])
+            failed = sum("error" in row for row in groups[tool] if row["trial"] >= 0)
+            if failed:
+                errors[tool] = failed
+            if tool in _object(data.get("setup", {})):
+                metrics = _setup_metrics(data["setup"][tool])
+                if metrics:
+                    setup[tool] = metrics
+    if setup:
+        summary["text_setup"] = setup
+    if errors:
+        summary["text_error_trials"] = errors
+    literal = _read(root, "fff/mcp-literal-results.json", True)
+    if literal is not MISSING:
+        literal = _object(literal)
+        if literal.get("tool") != "fff-mcp-literal":
+            raise InvalidResults("the MCP artifact has an unsupported tool identifier")
+        summary["text"]["fff-mcp-literal"] = _text_metrics(_array(literal.get("trials")))
+    patterns = _read(root, "ast-results-tree-sitter.json", True)
+    if patterns is not MISSING:
+        patterns = _object(patterns)
+        rows = _array(patterns.get("trials"))
+        if patterns.get("tool") != "tree-sitter" or any(_object(r).get("tool") != "tree-sitter" for r in rows):
+            raise InvalidResults("the AST artifact has an unsupported tool identifier")
+        summary.setdefault("ast_patterns", {})["tree-sitter"] = _text_metrics(rows)
+    symbols = {}
+    for tool, relative in SYMBOL_ARTIFACTS.items():
+        data = _read(root, relative, True)
+        if data is MISSING:
+            continue
+        data = _object(data)
+        measured = _measured(data.get("trials"), "id")
+        metrics = _timing(measured, "id")
+        metrics["successful_query_count"] = _successful_queries(measured, "id", ("expected_file_found",))
+        metrics["index_seconds"] = _number(_object(data.get("build")).get("seconds"))
+        symbols[tool] = metrics
+    if symbols:
+        summary["symbol_lookup"] = symbols
+    batch = _read(root, "batch-results.json", True)
+    if batch is not MISSING:
+        rows = _array(_object(batch).get("trials"))
+        by_tool = {}
+        for row in rows:
+            row = _object(row)
+            tool = row.get("tool")
+            if tool not in TEXT_TOOLS:
+                raise InvalidResults("a batch artifact has an unsupported tool identifier")
+            by_tool.setdefault(tool, []).append(row)
+        result = {}
+        for tool, tool_rows in sorted(by_tool.items()):
+            measured = _measured(tool_rows, "tool")
+            checks = [_object(c) for row in measured for c in _array(row.get("queries"))]
+            per_query = {}
+            for check in checks:
+                fp, fn = _count(check.get("false_positive")), _count(check.get("false_negative"))
+                if _flag(check.get("exact")) != (fp == 0 and fn == 0):
+                    raise InvalidResults("exact flags must agree with false positives and negatives")
+                key = _identifier(check.get("query_id"))
+                per_query[key] = per_query.get(key, True) and check["exact"]
+            metrics = _timing(measured, "tool")
+            del metrics["query_count"]
+            metrics["literal_count"] = len(per_query)
+            metrics["exact_literal_count"] = sum(per_query.values())
+            metrics["false_positive"] = sum(c["false_positive"] for c in checks)
+            metrics["false_negative"] = sum(c["false_negative"] for c in checks)
+            result[tool] = metrics
+        summary["batch"] = result
+    variants = {}
+    for variant in CODEBASE_VARIANTS:
+        data = _read(root, "codebase/" + variant + "/query-results.json", True)
+        if data is not MISSING:
+            variants["codebase-memory-mcp-" + variant] = _graph_metrics(
+                root, "codebase-memory-mcp", data, "codebase/" + variant)
+    for variant, relative in GRAPHIFY_VARIANTS.items():
+        data = _read(root, relative + "/results.json", True)
+        if data is MISSING:
+            continue
+        metrics = {}
+        for run in _array(_object(data).get("runs")):
+            run = _object(run)
+            if _count(run.get("returncode")) != 0:
+                raise InvalidResults("a failed index run cannot be published")
+            if run.get("name") in ("initial-index", "unchanged-index"):
+                field = "initial_index_seconds" if run["name"] == "initial-index" else "unchanged_index_seconds"
+                metrics[field] = _number(run.get("seconds"))
+        variants[variant] = metrics
+    if variants:
+        summary["graph_variants"] = variants
+    startup = _read(root, "startup-results.json", True)
+    if startup is not MISSING:
+        startup = _object(startup)
+        exits = _object(startup.get("exit_codes", {}))
+        result = {}
+        for row in _array(startup.get("results")):
+            row = _object(row)
+            name = row.get("command")
+            if name not in STARTUP_TOOLS:
+                raise InvalidResults("a startup artifact has an unsupported tool identifier")
+            result[name] = {
+                "median_ms": _number(row.get("median")) * 1000,
+                "runs": len(_array(row.get("times"))),
+                "exit_code": _count(exits.get(name, 0)),
+            }
+        summary["startup"] = result
 
 
 class _Parser(argparse.ArgumentParser):
